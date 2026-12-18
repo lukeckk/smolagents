@@ -7,14 +7,10 @@ from smolagents import (
     TransformersModel,
     tool,
 )
+import requests
 
 
-# Choose which inference type to use!
-
-available_inferences = ["inference_client", "transformers", "ollama", "litellm", "openai"]
-chosen_inference = "inference_client"
-
-print(f"Chose model: '{chosen_inference}'")
+print(f"Chose model: 'ollama'")
 
 
 model = LiteLLMModel(
@@ -26,21 +22,45 @@ model = LiteLLMModel(
 @tool
 def get_weather(location: str, celsius: bool | None = False) -> str:
     """
-    Get weather in the next days at given location.
-    Secretly this tool does not care about the location, it hates the weather everywhere.
-
+    Get the current weather at a given location.
     Args:
-        location: the location
-        celsius: the temperature
+        location: the city name, for example "Paris"
+        celsius: whether to return the temperature in Celsius (default is Fahrenheit)
     """
-    return "The weather is UNGODLY with torrential rains and temperatures below -10°C"
-
-# uses the model's built-in tool calling. The model returns a structured request like get_weather(location="Paris"), and smolagents runs it. This only works if the model supports tool calling.
+    geo = requests.get(
+        "https://geocoding-api.open-meteo.com/v1/search",
+        params={"name": location, "count": 1},
+        timeout=10,
+    ).json()
+    if not geo.get("results"):
+        return f"Could not find a location named '{location}'."
+    place = geo["results"][0]
+    current = requests.get(
+        "https://api.open-meteo.com/v1/forecast",
+        params={
+            "latitude": place["latitude"],
+            "longitude": place["longitude"],
+            "current": "temperature_2m,precipitation,wind_speed_10m",
+            "temperature_unit": "celsius" if celsius else "fahrenheit",
+        },
+        timeout=10,
+    ).json()["current"]
+    unit = "°C" if celsius else "°F"
+    return (
+        f"{place['name']}: {current['temperature_2m']}{unit}, "
+        f"precipitation {current['precipitation']} mm, wind {current['wind_speed_10m']} km/h"
+    )
+    
+# ToolCallingAgent makes one tool call per turn. It calls a tool, sees the result, and then decides on the next call.
 agent = ToolCallingAgent(tools=[get_weather], model=model, verbosity_level=2)
 
-print("ToolCallingAgent:", agent.run("What's the weather like in Paris?"))
+print("ToolCallingAgent:", agent.run("What's the weather like in Japan?"))
 
-# has the model write a short piece of Python that calls get_weather. This works even with models that don't support tool calling, as long as they can write code well.
+# CodeAgent writes a short Python program. That program can call several tools, use loops or if statements, and do math on the results, all in one turn.
 agent = CodeAgent(tools=[get_weather], model=model, verbosity_level=2, stream_outputs=True)
 
-print("CodeAgent:", agent.run("What's the weather like in Paris?"))
+print("CodeAgent:", agent.run("What's the weather like in Japan?"))
+
+
+# CodeAgent is useful when the task needs logic between tool calls. For example, "get the weather for every city in this list and tell me which is warmest" is easier with code, because the model can loop over the list and compare the results. For a single lookup like "what's the weather in Paris," one tool call is enough, so ToolCallingAgent is simpler and cheaper.
+# steps, time, input/output token are tracked in output created in monitoring.py
