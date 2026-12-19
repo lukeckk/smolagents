@@ -766,6 +766,7 @@ You have been provided with these additional arguments, that you can access dire
         that can be used as input to the LLM. Adds a number of keywords (such as PLAN, error, etc) to help
         the LLM.
         """
+        self.logger.log(Text(">>> write_memory_to_messages", style="green"), level=LogLevel.INFO)
         messages = self.memory.system_prompt.to_messages(summary_mode=summary_mode)
         for memory_step in self.memory.steps:
             messages.extend(memory_step.to_messages(summary_mode=summary_mode))
@@ -1290,6 +1291,7 @@ class ToolCallingAgent(MultiStepAgent):
         # Add new step in logs
         memory_step.model_input_messages = input_messages
 
+        self.logger.log(Text(">>> model.generate", style="green"), level=LogLevel.INFO)
         try:
             if self.stream_outputs and hasattr(self.model, "generate_stream"):
                 output_stream = self.model.generate_stream(
@@ -1372,6 +1374,7 @@ class ToolCallingAgent(MultiStepAgent):
         Yields:
             `ToolCall | ToolOutput`: The tool call or tool output.
         """
+        self.logger.log(Text(">>> process_tool_calls", style="green"), level=LogLevel.INFO)
         parallel_calls: dict[str, ToolCall] = {}
         assert chat_message.tool_calls is not None
         for chat_tool_call in chat_message.tool_calls:
@@ -1462,6 +1465,7 @@ class ToolCallingAgent(MultiStepAgent):
             tool_name (`str`): Name of the tool or managed agent to execute.
             arguments (dict[str, str] | str): Arguments passed to the tool call.
         """
+        self.logger.log(Text(f">>> execute_tool_call: {tool_name}", style="green"), level=LogLevel.INFO)
         # Check if the tool exists
         available_tools = {**self.tools, **self.managed_agents}
         if tool_name not in available_tools:
