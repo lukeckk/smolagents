@@ -1325,6 +1325,14 @@ class ToolCallingAgent(MultiStepAgent):
             memory_step.model_output_message = chat_message
             memory_step.model_output = chat_message.content
             memory_step.token_usage = chat_message.token_usage
+
+            # Show the model's reasoning_content in light pink, if the model sent one
+            try:
+                reasoning = chat_message.raw.choices[0].message.reasoning_content
+            except (AttributeError, IndexError, TypeError):
+                reasoning = None
+            if reasoning:
+                self.logger.log(Text(f"Reasoning: {reasoning}", style="#FFB6C1"), level=LogLevel.INFO)
         except Exception as e:
             raise AgentGenerationError(f"Error while generating output:\n{e}", self.logger) from e
 
@@ -1389,7 +1397,7 @@ class ToolCallingAgent(MultiStepAgent):
             tool_name = tool_call.name
             tool_arguments = tool_call.arguments or {}
             self.logger.log(
-                Panel(Text(f"Calling tool: '{tool_name}' with arguments: {tool_arguments}")),
+                Panel(Text(f"Calling tool: '{tool_name}' with arguments: {tool_arguments}", style="#87CEFA")),
                 level=LogLevel.INFO,
             )
             tool_call_result = self.execute_tool_call(tool_name, tool_arguments)
@@ -1405,7 +1413,10 @@ class ToolCallingAgent(MultiStepAgent):
             else:
                 observation = str(tool_call_result).strip()
             self.logger.log(
-                f"Observations: {observation.replace('[', '|')}",  # escape potential rich-tag-like components
+                Text(
+                    f"Observations: {observation.replace('[', '|')}",  # escape potential rich-tag-like components
+                    style="#FFA500",
+                ),
                 level=LogLevel.INFO,
             )
             is_final_answer = tool_name == "final_answer"
