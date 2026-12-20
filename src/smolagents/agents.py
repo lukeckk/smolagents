@@ -545,6 +545,7 @@ You have been provided with these additional arguments, that you can access dire
         self.step_number = 1
         returned_final_answer = False
         while not returned_final_answer and self.step_number <= max_steps:
+            self.logger.log(Text(f">>> agent loop: step {self.step_number}", style="green"), level=LogLevel.INFO)
             if self.interrupt_switch:
                 raise AgentError("Agent interrupted.", self.logger)
 
